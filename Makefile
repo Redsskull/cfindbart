@@ -1,4 +1,4 @@
-CFLAGS = -std=c17 -Wall -Wextra -Wpedantic
+CFLAGS = -std=c23 -Wall -Wextra -Wpedantic
 
 findbart: findbart.c worlds.h
 	gcc $(CFLAGS) findbart.c -o findbart -ljansson

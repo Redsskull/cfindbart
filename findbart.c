@@ -1,35 +1,24 @@
 // Libraries - need the standards along with string and time access
 #include "worlds.h"
-#include <jansson.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
-// fuynction prototype
+// function prototype
 int get_world_choice(void);
 
 int main(void) {
-  json_error_t error;
-  json_t *document = json_load_file("data/worlds.json", 0, &error);
-
-  if (document == NULL) {
-    fprintf(stderr, "Could not load worlds: %s (line %d)\n", error.text,
-            error.line);
-    return EXIT_FAILURE;
-  }
-  json_t *worlds = json_object_get(document, "worlds");
-  json_t *first_world = json_array_get(worlds, 0);
-  json_t *first_world_name = json_object_get(first_world, "name");
-  const char *name = json_string_value(first_world_name);
-  if (name == NULL) {
-    fprintf(stderr, "First world has no valiud name string\n");
-    json_decref(document);
+  // A function to practice using strdup will move to it's own file and remove
+  // from here to worlds.c and a full loader function eventually.
+  char *test_copy = strdup("Bart");
+  if (test_copy == NULL) {
+    fprintf(stderr, "Could not copy test\n");
     return EXIT_FAILURE;
   }
 
-  printf("Load world %s\n", name);
-  json_decref(document);
+  printf("Copied: %s\n", test_copy);
+  free(test_copy);
   // Seed the random selection to be random by getting current time. NULL looks
   // scary but it means it doesn't need to be save other than to the seed.
   srand((unsigned int)time(NULL));
