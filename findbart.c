@@ -9,18 +9,13 @@
 int get_world_choice(void);
 
 int main(void) {
-  // A function to practice using strdup will move to it's own file and remove
-  // from here to worlds.c and a full loader function eventually.
-  char *test_copy = strdup("Bart");
-  if (test_copy == NULL) {
-    fprintf(stderr, "Could not copy test\n");
+  struct WorldList list = load_worlds("data/worlds.json");
+  if (list.worlds == NULL) {
     return EXIT_FAILURE;
   }
-
-  printf("Copied: %s\n", test_copy);
-  free(test_copy);
-  // Seed the random selection to be random by getting current time. NULL looks
-  // scary but it means it doesn't need to be save other than to the seed.
+  free(list.worlds);
+  //  Seed the random selection to be random by getting current time. NULL looks
+  //  scary but it means it doesn't need to be save other than to the seed.
   srand((unsigned int)time(NULL));
   // first, let's create an array with our wounsigned int)time(NULL));))r
   // where each row is an array of charactyers(up to 8)
