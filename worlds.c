@@ -1,8 +1,15 @@
 #include "worlds.h"
 #include <jansson.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+// static helpers signatures
+
+static bool load_one_world(json_t *json_world, struct World *world);
+static void free_world(struct World *world);
+static char *copy_field(json_t *json_world, const char *key);
 
 // The worlds loader
 struct WorldList load_worlds(const char *path) {
@@ -56,4 +63,63 @@ struct WorldList load_worlds(const char *path) {
 
   json_decref(document);
   return list;
+}
+
+// Helper function to load one world at at time. What I would like to do here is
+// create a loop which will have loop over the json_t and assign it to the world
+// sruct using the helper functions free_world to free memory and copy fieled to
+// copy
+
+static bool load_one_world(json_t *json_world, struct World *world) {
+  // a struct that hosts each field
+  struct Field {
+    const char *key; // this will host the json key name
+    char **slot;     // two * means this a pointer to the pointer of the World
+                     // struct, two arrow signs!
+  };
+  // an array if Field. Each containing the json key in brackets and a address
+  // for the pointers
+  struct Field fields[] = {
+      {"id", &world->id},
+      {"name", &world->name},
+      {"description", &world->description},
+      {"clue", &world->clue},
+      {"search_scene", &world->search_scene},
+  };
+  size_t field_count = sizeof fields / sizeof fields[0];
+
+  bool ok = true;
+  for (size_t i = 0; i < field_count; i++) {
+    *fields[i].slot = copy_field(json_world, fields[i].key);
+
+    if (*fields[i].slot == NULL) {
+      ok = false;
+    }
+  }
+  if (!ok) {
+    free_world(world);
+  }
+  return ok;
+}
+// Function to free one world(Function to free all worlds will call it in a
+// loop)
+static void free_world(struct World *world) {
+  free(world->id);
+  free(world->name);
+  free(world->description);
+  free(world->clue);
+  free(world->search_scene);
+}
+
+static char *copy_field(json_t *json_world, const char *key) {
+  const char *tmp_string = json_string_value(json_object_get(json_world, key));
+  if (tmp_string == NULL) {
+    fprintf(stderr, "%s was NULL or not a string\n", key);
+    return NULL;
+  }
+  char *copy = strdup(tmp_string);
+  if (copy == NULL) {
+    fprintf(stderr, "Not enough memory\n");
+  }
+  return copy;
 }
