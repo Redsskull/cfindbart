@@ -11,6 +11,22 @@ static bool load_one_world(json_t *json_world, struct World *world);
 static void free_world(struct World *world);
 static char *copy_field(json_t *json_world, const char *key);
 
+// a struct that will act as a blueprint for a table
+struct Field {
+  const char *key; // this will host the json key name
+  size_t offset;
+  // struct, two arrow signs!
+};
+// This is a able(an array of Field structs) I will use in loops throught this
+// file to free or load my worlds or their parts.
+struct Field fields[] = {
+    {"id", offsetof(struct World, id)},
+    {"name", offsetof(struct World, name)},
+    {"description", offsetof(struct World, description)},
+    {"clue", offsetof(struct World, clue)},
+    {"search_scene", offsetof(struct World, search_scene)},
+};
+
 // The worlds loader
 struct WorldList load_worlds(const char *path) {
   struct WorldList list = {NULL, 0};
@@ -45,15 +61,19 @@ struct WorldList load_worlds(const char *path) {
     return list;
   }
   // Loop over every world in the JSON array (json_count of them, so the story
-  // can grow without code changes). For now it only prints each name to show
-  // the loop works. Next: each turn calls a helper (load_one_world) that copies
-  // one JSON world into worlds[i]; on failure, clean up and return the empty
-  // list. The print goes away then: a loader loads, it doesn't display.
+  // can grow without code changes). each turn calls a helper (load_one_world)
+  // that copies one JSON world into worlds[i]
   for (size_t i = 0; i < json_count; i++) {
     json_t *json_world = json_array_get(json_worlds, i);
-    json_t *json_name = json_object_get(json_world, "name");
-    const char *name = json_string_value(json_name);
-    printf("Found world: %s\n", name);
+    if (!load_one_world(json_world, &worlds[i])) {
+      // Loop for free every world copied before the error in i
+      for (size_t j = 0; j < i; j++) {
+        free_world(&worlds[j]);
+      }
+      free(worlds);
+      json_decref(document);
+      return list;
+    }
   }
 
   // Hand over only after the loop: list is filled once all worlds are
@@ -71,28 +91,18 @@ struct WorldList load_worlds(const char *path) {
 // copy
 
 static bool load_one_world(json_t *json_world, struct World *world) {
-  // a struct that hosts each field
-  struct Field {
-    const char *key; // this will host the json key name
-    char **slot;     // two * means this a pointer to the pointer of the World
-                     // struct, two arrow signs!
-  };
-  // an array if Field. Each containing the json key in brackets and a address
-  // for the pointers
-  struct Field fields[] = {
-      {"id", &world->id},
-      {"name", &world->name},
-      {"description", &world->description},
-      {"clue", &world->clue},
-      {"search_scene", &world->search_scene},
-  };
+  // Store the amount of fields in the World struct
   size_t field_count = sizeof fields / sizeof fields[0];
 
   bool ok = true;
   for (size_t i = 0; i < field_count; i++) {
-    *fields[i].slot = copy_field(json_world, fields[i].key);
+    // Now I want to use the address I got from the offset and turn it into an
+    // actual pointer to a char pointer
+    char **slot = (char **)((char *)world + fields[i].offset);
 
-    if (*fields[i].slot == NULL) {
+    *slot = copy_field(json_world, fields[i].key);
+
+    if (*slot == NULL) {
       ok = false;
     }
   }
@@ -104,11 +114,16 @@ static bool load_one_world(json_t *json_world, struct World *world) {
 // Function to free one world(Function to free all worlds will call it in a
 // loop)
 static void free_world(struct World *world) {
-  free(world->id);
-  free(world->name);
-  free(world->description);
-  free(world->clue);
-  free(world->search_scene);
+  // Store the amount of fields in the World struct
+  size_t field_count = sizeof fields / sizeof fields[0];
+
+  for (size_t i = 0; i < field_count; i++) {
+    // Now I want to use the address I got from the offset and turn it into an
+    // actual pointer to a char pointer
+    char **slot = (char **)((char *)world + fields[i].offset);
+
+    free(*slot);
+  }
 }
 
 static char *copy_field(json_t *json_world, const char *key) {
